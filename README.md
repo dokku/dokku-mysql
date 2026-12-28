@@ -478,8 +478,8 @@ dokku mysql:link lollipop playground --jdbc
 This will set the following on the linked application alongside `DATABASE_URL`:
 
 ```
-JDBC_DATABASE_URL=jdbc:mysql://dokku-mysql-lollipop:3306/lollipop?user=&password=
-JDBC_DATABASE_USERNAME=
+JDBC_DATABASE_URL=jdbc:mysql://dokku-mysql-lollipop:3306/lollipop?user=mysql&password=SOME_PASSWORD
+JDBC_DATABASE_USERNAME=mysql
 JDBC_DATABASE_PASSWORD=SOME_PASSWORD
 ```
 
@@ -492,8 +492,8 @@ dokku mysql:link lollipop playground --jdbc --env-var MB_DB_CONNECTION_URI
 This will set the following on the linked application alongside `MB_DB_CONNECTION_URI`:
 
 ```
-JDBC_MB_DB_CONNECTION_URI=jdbc:mysql://dokku-mysql-lollipop:3306/lollipop?user=&password=
-JDBC_MB_DB_CONNECTION_URI_USERNAME=
+JDBC_MB_DB_CONNECTION_URI=jdbc:mysql://dokku-mysql-lollipop:3306/lollipop?user=mysql&password=SOME_PASSWORD
+JDBC_MB_DB_CONNECTION_URI_USERNAME=mysql
 JDBC_MB_DB_CONNECTION_URI_PASSWORD=SOME_PASSWORD
 ```
 
@@ -1566,7 +1566,7 @@ dokku mysql:reset lollipop --database paintshop
 
 ### Databases and Users
 
-A service runs in a container of its own. Several apps can share one service, and the memory its container uses, by each being linked to a database or user of its own within it, made with the following commands. Every user made in a service can use every database in it.
+A service can hold databases and users beside its own, made with the following commands. Every user made in a service can use every database in it. See [sharing a single container](#sharing-a-single-container-between-several-apps) for how to use them to run more than one app on a service.
 
 ### create a database in the MySQL service
 
@@ -2060,6 +2060,35 @@ By default the last 100 lines are shown, but a different count can be specified:
 ```shell
 dokku mysql:backup-logs lollipop --tail=5
 ```
+
+### Sharing a single container between several apps
+
+Each service is a single container. Rather than running a container for every app, several apps can be linked to one service, each with a database and user of its own:
+
+```shell
+# playground, with a database and user of its own
+dokku mysql:create-database lollipop paintshop
+dokku mysql:create-user lollipop painter
+dokku mysql:link lollipop playground --database paintshop --user painter
+
+# workshop, with a database and user of its own
+dokku mysql:create-database lollipop gallery
+dokku mysql:create-user lollipop curator
+dokku mysql:link lollipop workshop --database gallery --user curator
+```
+
+Each app is then given a url of its own:
+
+```
+# playground
+DATABASE_URL=mysql://painter:SOME_PASSWORD@dokku-mysql-lollipop:3306/paintshop
+# workshop
+DATABASE_URL=mysql://curator:SOME_PASSWORD@dokku-mysql-lollipop:3306/gallery
+```
+
+This keeps apps out of each other's way, but does not secure them from each other, since every user can use every database in the service.
+
+The apps also share the container itself: its version, its memory, and every `mysql:stop`, `mysql:restart` and `mysql:upgrade`. Pass `--database` to `mysql:reset` to empty the database of one app. A backup only holds the database named for the service unless the `backup-all-databases` property is set to `true` with `dokku mysql:set`.
 
 ### Service properties
 
